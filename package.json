@@ -37,6 +37,7 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
+    "prepublishOnly": "npm run build",
     "start": "node dist/index.js",
     "test": "node test/smoke.mjs"
   },
