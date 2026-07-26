@@ -1,0 +1,68 @@
+name: Publish
+
+# Tag-triggered rather than push-to-main: publishing is an explicit, reviewable
+# act, and the tag is the thing you point at when asking "what shipped?".
+# Release a version by tagging the commit you want published:
+#   git tag v0.1.3 && git push origin v0.1.3
+on:
+  push:
+    tags:
+      - "v*"
+
+# Both are required for npm trusted publishing via OIDC.
+# id-token: write lets the runner mint the OIDC token npm exchanges for a
+# short-lived publish credential. No NPM_TOKEN secret is involved anywhere.
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          # Node 24 ships npm >= 11.5.1, which is the floor for trusted
+          # publishing. Older Node lines (20, 22) ship npm 10.x and will fail
+          # with an authentication error that does not mention the version.
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+
+      - name: Verify npm supports trusted publishing
+        run: |
+          NPM_VERSION="$(npm --version)"
+          MIN="11.5.1"
+          echo "npm $NPM_VERSION (minimum for trusted publishing: $MIN)"
+          if [ "$(printf '%s\n%s\n' "$MIN" "$NPM_VERSION" | sort -V | head -1)" != "$MIN" ]; then
+            echo "npm $NPM_VERSION is too old for trusted publishing; need >= $MIN"
+            exit 1
+          fi
+
+      - name: Check the tag matches package.json version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$PKG" ]; then
+            echo "Tag v$TAG does not match package.json version $PKG."
+            echo "Publishing would ship $PKG under a tag claiming $TAG."
+            exit 1
+          fi
+          echo "Tag and package.json agree on $PKG"
+
+      - run: npm ci
+
+      - run: npm run build
+
+      # The smoke test asserts the advertised tool list matches the tool table
+      # published on clavisagent.com/docs/mcp.html, and that CLAVIS_API_URL is
+      # honored. It is the check that would have caught 0.1.2 shipping without
+      # call_service, so publishing is gated on it.
+      - run: npm test
+
+      # No --provenance flag: provenance is generated automatically for public
+      # packages published via trusted publishing from a public repository.
+      # No NODE_AUTH_TOKEN: OIDC replaces the token entirely.
+      - run: npm publish --access public
