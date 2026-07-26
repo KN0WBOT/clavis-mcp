@@ -1,32 +1,53 @@
 {
   "name": "@clavisagent/mcp-server",
-  "version": "0.1.1",
-  "description": "MCP server for Clavis — secure credential management for Claude Desktop",
-  "main": "dist/index.js",
-  "bin": {
-    "clavis-mcp": "dist/index.js"
+  "version": "0.1.2",
+  "mcpName": "io.github.KN0WBOT/clavis",
+  "description": "MCP server for secure credential management. Handles encrypted storage, auto token refresh, and rate limiting for Claude Desktop and AI agents.",
+  "type": "module",
+  "author": "Clavis",
+  "license": "MIT",
+  "homepage": "https://clavisagent.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KN0WBOT/clavis-mcp.git"
   },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude",
+    "anthropic",
+    "credentials",
+    "authentication",
+    "api-keys",
+    "oauth",
+    "token-refresh",
+    "rate-limiting",
+    "ai-agents",
+    "security"
+  ],
+  "bin": {
+    "clavis-mcp": "./dist/index.js"
+  },
+  "main": "./dist/index.js",
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc",
-    "start": "node dist/index.js",
-    "dev": "ts-node src/index.ts"
+    "dev": "tsc --watch",
+    "start": "node dist/index.js"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.0.0",
-    "node-fetch": "^3.3.2"
+    "@modelcontextprotocol/sdk": "^1.9.0",
+    "zod": "^3.23.8"
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
-    "typescript": "^5.4.0",
-    "ts-node": "^10.9.0"
+    "@types/node": "^22.0.0",
+    "typescript": "^5.5.0"
   },
   "engines": {
     "node": ">=18"
-  },
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/KN0WBOT/clavis"
-  },
-  "keywords": ["mcp", "clavis", "credentials", "claude", "ai-agents"]
+  }
 }
