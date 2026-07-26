@@ -4,6 +4,9 @@ name: Publish
 # act, and the tag is the thing you point at when asking "what shipped?".
 # Release a version by tagging the commit you want published:
 #   git tag v0.1.3 && git push origin v0.1.3
+#
+# One tag ships both registries: the npm package (artifact) and the MCP Registry
+# entry (metadata). They are separate systems and must be kept in step.
 on:
   push:
     tags:
@@ -66,3 +69,68 @@ jobs:
       # packages published via trusted publishing from a public repository.
       # No NODE_AUTH_TOKEN: OIDC replaces the token entirely.
       - run: npm publish --access public
+
+  # The MCP Registry stores metadata only, not artifacts, so it does not learn
+  # about a release from npm -- server.json has to be published separately.
+  # Forgetting is silent: the registry just keeps serving the previous version,
+  # which is how 0.1.2 stayed listed as latest for three months after it had
+  # been superseded. Hence a job rather than a manual step.
+  #
+  # Separate job, not more steps on the one above, so that a failure here can be
+  # retried with "Re-run failed jobs" without re-running npm publish -- npm
+  # rejects republishing a version that already exists, which would otherwise
+  # block every retry.
+  publish-mcp:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      # server.json carries the version twice and both are easy to miss when
+      # bumping. Publishing a mismatch would point the registry at a package
+      # version that does not correspond to the tag.
+      - name: Check the tag matches both server.json versions
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          TOP="$(jq -r '.version' server.json)"
+          PKG="$(jq -r '.packages[0].version' server.json)"
+          if [ "$TAG" != "$TOP" ] || [ "$TAG" != "$PKG" ]; then
+            echo "Tag v$TAG disagrees with server.json (version=$TOP, packages[0].version=$PKG)."
+            echo "Both fields must match the tag."
+            exit 1
+          fi
+          echo "Tag and server.json agree on $TAG"
+
+      - name: Install mcp-publisher
+        run: |
+          curl -L "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar xz mcp-publisher
+
+      # Schema check needs no auth, so run it before touching authentication:
+      # a malformed server.json should fail here, not halfway through publish.
+      - name: Validate server.json
+        run: ./mcp-publisher validate
+
+      # github-oidc needs no secret and no registry-side pre-registration: the
+      # OIDC claim names this repo, and the io.github.KN0WBOT/* namespace belongs
+      # to whoever owns it. This is deliberately not the interactive
+      # `login github` device flow, whose JWT expires in well under an hour --
+      # a release must not depend on someone having logged in earlier.
+      - name: Authenticate to the MCP Registry
+        run: ./mcp-publisher login github-oidc
+
+      # The registry proves ownership by fetching the npm package and comparing
+      # its mcpName to server.json's name, so it needs the version the previous
+      # job just published to be visible on the npm registry. Retry rather than
+      # fail the release if that propagation lags.
+      - name: Publish server.json to the MCP Registry
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if ./mcp-publisher publish; then
+              exit 0
+            fi
+            echo "attempt $attempt failed; npm metadata may not have propagated yet, retrying in 30s"
+            sleep 30
+          done
+          echo "MCP Registry publish failed after 5 attempts."
+          echo "npm has already shipped, so fix the cause and re-run this job alone."
+          exit 1
