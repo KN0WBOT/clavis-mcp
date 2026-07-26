@@ -66,7 +66,9 @@ async function clavisPost(path, payload) {
 // ---------------------------------------------------------------------------
 const server = new McpServer({
     name: "clavis",
-    version: "0.1.0",
+    // Keep in sync with package.json version -- 0.1.0 through 0.1.2 all reported
+    // "0.1.0" here, so the version an MCP client saw was meaningless.
+    version: "0.1.3",
 });
 // ── Tool 1: call_service (the recommended path) ────────────────────────────
 server.tool("call_service", "RECOMMENDED: Make an API call with server-side credential injection. " +

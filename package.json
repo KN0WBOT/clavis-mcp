@@ -1,6 +1,6 @@
 {
   "name": "@clavisagent/mcp-server",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "mcpName": "io.github.KN0WBOT/clavis",
   "description": "MCP server for secure credential management. Handles encrypted storage, auto token refresh, and rate limiting for Claude Desktop and AI agents.",
   "type": "module",

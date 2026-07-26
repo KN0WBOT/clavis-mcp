@@ -29,8 +29,16 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const DIST = join(ROOT, "dist", "index.js");
 const DOCS_URL = "https://clavisagent.com/docs/mcp.html";
+
+// By default, build and test this working tree. Set CLAVIS_SMOKE_DIST to point
+// at an already-built server entry instead -- used to run these same assertions
+// against the artifact actually installed from the npm registry, which is the
+// only way to catch a publish that ships something other than what was built.
+const DIST = process.env.CLAVIS_SMOKE_DIST
+  ? process.env.CLAVIS_SMOKE_DIST
+  : join(ROOT, "dist", "index.js");
+const SKIP_BUILD = !!process.env.CLAVIS_SMOKE_DIST;
 
 // Sentinels: values only the local stub can produce. If a response carries one,
 // the request provably reached the stub and not production.
@@ -58,6 +66,11 @@ function check(name, ok, detail = "") {
 // 1. Fresh build
 // ---------------------------------------------------------------------------
 function buildFresh() {
+  if (SKIP_BUILD) {
+    console.log(`\n[1] Build skipped -- testing prebuilt artifact at ${DIST}`);
+    check("prebuilt artifact exists", existsSync(DIST));
+    return existsSync(DIST);
+  }
   console.log("\n[1] Fresh build");
   rmSync(join(ROOT, "dist"), { recursive: true, force: true });
   try {
