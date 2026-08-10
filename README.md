@@ -7,8 +7,7 @@ Secure credential management for Claude Desktop and MCP servers.
 - 🔐 Encrypted credential storage (AES-128-CBC + HMAC-SHA256, via Fernet)
 - 🛡️ Server-side credential injection — the raw key never enters the conversation
 - 🔄 Automatic OAuth token refresh
-- ⚡ Distributed rate limiting
-- 📊 Audit logging on every credential access
+- 📡 Thin forwarding layer — rate limiting, audit logging, and usage tracking are all handled by the Clavis server
 
 ## Installation
 
