@@ -54,6 +54,16 @@ interface CallResult {
   body: unknown;
 }
 
+interface CredentialStatus {
+  service: string;
+  valid: boolean;
+  expires_in: number | null;
+  rate_limit_remaining: number | null;
+  last_used: string | null;
+  status: string;
+  error?: string;
+}
+
 /** Extract a useful error message from a non-2xx Clavis response. */
 async function errorDetail(res: Response, path: string): Promise<string> {
   let detail = `HTTP ${res.status}`;
@@ -245,9 +255,10 @@ server.tool(
 // ── Tool 4: check_credential_status ───────────────────────────────────────
 server.tool(
   "check_credential_status",
-  "Check the validity and rate-limit status of credentials for a service. " +
-    "NOTE: The /v1/credentials/{service}/check endpoint is not yet implemented — " +
-    "returns a stub response until the API endpoint is live.",
+  "Check the validity and rate-limit status of credentials for a service " +
+    "without making any external API call. Queries only the Clavis vault " +
+    "(database + Redis). Returns validity, expiry, rate-limit headroom, " +
+    "and last-used timestamp.",
   {
     service_name: z
       .string()
@@ -255,22 +266,14 @@ server.tool(
       .describe("The name of the service to check (e.g. 'github', 'openai')"),
   },
   async ({ service_name }) => {
-    // Stub — endpoint /v1/credentials/{service_name}/check is not yet implemented.
-    // When the endpoint goes live, replace the body below with:
-    //   const data = await clavisGet<CredentialStatus>(`/v1/credentials/${service_name}/check`);
-    //   return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
-    const stub = {
-      service_name,
-      valid: true,
-      expires_in: undefined,
-      rate_limit_remaining: undefined,
-      note: "check_credential_status is stubbed — /v1/credentials/{service}/check not yet implemented.",
-    };
+    const data = await clavisGet<CredentialStatus>(
+      `/v1/credentials/${encodeURIComponent(service_name)}/check`
+    );
     return {
       content: [
         {
           type: "text" as const,
-          text: JSON.stringify(stub, null, 2),
+          text: JSON.stringify(data, null, 2),
         },
       ],
     };

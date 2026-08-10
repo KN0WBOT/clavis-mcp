@@ -45,6 +45,7 @@ const SKIP_BUILD = !!process.env.CLAVIS_SMOKE_DIST;
 const TOKEN_SENTINEL = "STUB_TOKEN_SENTINEL_d41d8cd9";
 const CALL_SENTINEL = "STUB_CALL_SENTINEL_8f14e45f";
 const SERVICE_SENTINEL = "stub-only-service-a3c1f0";
+const CHECK_SENTINEL = "stub-check-service-e3b0c442";
 
 // A key that is syntactically plausible but invalid in production, so a leaked
 // request would 401 rather than silently succeed.
@@ -173,7 +174,8 @@ function startStub() {
         });
       }
       if (req.method === "GET" && req.url.includes("/check")) {
-        return send({ service: "stub", valid: true, status: "healthy" });
+        return send({ service: CHECK_SENTINEL, valid: true, expires_in: 3600,
+          rate_limit_remaining: 99, last_used: null, status: "healthy" });
       }
       res.writeHead(404, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ detail: `stub has no route for ${req.method} ${req.url}` }));
@@ -334,6 +336,21 @@ try {
             "json" in payload && "params" in payload && "headers" in payload,
           `payload: ${callHit.body}`);
       }
+
+      // check_credential_status must call the real endpoint, not return a stub
+      const checkResp = toolText(await rpc("tools/call", {
+        name: "check_credential_status",
+        arguments: { service_name: "anything" },
+      }));
+      check("check_credential_status calls GET /v1/credentials/{name}/check",
+        stub.hits.some((h) => h.method === "GET" && h.path.includes("/credentials/") && h.path.endsWith("/check")),
+        `stub saw: ${JSON.stringify(stub.hits.map((h) => h.method + " " + h.path))}`);
+      check("check_credential_status returns real server data (not stub note)",
+        checkResp.includes(CHECK_SENTINEL) && !checkResp.includes("not yet implemented") && !checkResp.includes("stubbed"),
+        `response: ${checkResp.slice(0, 400)}`);
+      check("check_credential_status response has expected fields",
+        checkResp.includes('valid') && checkResp.includes('status') && checkResp.includes('expires_in'),
+        `response: ${checkResp.slice(0, 400)}`);
     }
   );
 
