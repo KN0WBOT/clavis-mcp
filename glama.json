@@ -1,0 +1,15 @@
+{
+  "$schema": "https://glama.ai/mcp/schemas/server.json",
+  "name": "clavis-mcp",
+  "display_name": "Clavis",
+  "description": "Encrypted credential vault for AI agents — auto OAuth refresh, rate limiting, and audit logging.",
+  "author": "KN0WBOT",
+  "repository": "https://github.com/KN0WBOT/clavis-mcp",
+  "homepage": "https://clavisagent.com",
+  "license": "MIT",
+  "runtime": "node",
+  "maintainers": ["KN0WBOT"],
+  "tags": ["credentials", "authentication", "oauth", "api-keys", "token-refresh", "rate-limiting", "security", "audit-logging"],
+  "categories": ["Security", "Developer Tools"],
+  "install": "npx @clavisagent/mcp-server"
+}
